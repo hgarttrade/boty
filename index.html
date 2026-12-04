@@ -13,7 +13,6 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png"/>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"/>
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"/>
-  <link rel="manifest" href="manifest.webmanifest"/>
   <style>
     :root {
       --bg: #0e1116;
@@ -153,7 +152,7 @@
   </header>
   <div id="setup" class="setup hidden">
     <h2>Brak adresu z dostępem</h2>
-    <p>Otwórz pełny link zapisany poza tą stroną (ten z kratką <b>#</b> na końcu). Sama witryna nie przechowuje sekretu.</p>
+    <p>Otwórz pełny link zapisany poza tą stroną (ten z <b>?t=</b> albo <b>#t=</b>). Sama witryna nie przechowuje sekretu.</p>
     <p>Na iPhonie, gdy dane już widać: Udostępnij → Dodaj do ekranu początkowego. Ikona nazywa się <b>Boty</b>.</p>
   </div>
   <div id="err" class="error-box hidden"></div>
@@ -182,6 +181,14 @@
       if (raw) {
         const params = new URLSearchParams(raw.includes("=") ? raw : ("t=" + raw));
         topic = (params.get("t") || params.get("topic") || "").trim();
+      }
+      if (!topic) {
+        const q = new URLSearchParams(location.search || "");
+        topic = (q.get("t") || "").trim();
+      }
+      if (TOPIC_RE.test(topic) && new URLSearchParams(location.search || "").get("t") !== topic) {
+        // keep the topic in the query too: the iPhone home-screen icon drops the #fragment
+        try { history.replaceState(null, "", location.pathname + "?t=" + encodeURIComponent(topic) + "#t=" + encodeURIComponent(topic)); } catch (e) {}
       }
       if (TOPIC_RE.test(topic)) {
         try { localStorage.setItem(STORAGE_KEY, topic); } catch (e) {}
