@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <title>Boty</title>
+  <meta name="description" content="Tablica botów tradingowych (tylko odczyt, DEMO)"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Boty"/>
+  <meta name="theme-color" content="#0e1116"/>
+  <link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"/>
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"/>
+  <link rel="manifest" href="manifest.webmanifest"/>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --bg-2: #161b22;
+      --line: #2c3340;
+      --card: #141a22;
+      --text: #e6ebf2;
+      --muted: #8a93a3;
+      --green: #3ddc8e;
+      --green-bg: rgba(61,220,142,.12);
+      --red: #ff6b7a;
+      --red-bg: rgba(255,107,122,.12);
+      --gold: #e0b84f;
+      --safe-t: env(safe-area-inset-top, 0px);
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: "SF Pro Text", "Segoe UI", "DejaVu Sans", system-ui, Arial, sans-serif;
+      font-feature-settings: "tnum" 1;
+      min-height: 100%;
+      -webkit-text-size-adjust: 100%;
+    }
+    body { padding: calc(8px + var(--safe-t)) 10px calc(16px + var(--safe-b)); }
+    header {
+      position: sticky; top: 0; z-index: 5;
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 6px 2px 8px;
+      margin: 0 -2px 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 750; letter-spacing: -0.03em; }
+    h1 span { color: var(--gold); font-weight: 600; }
+    .sub { color: var(--muted); font-size: 11px; margin: 4px 0 0; line-height: 1.4; }
+    .sub .stamp { color: var(--text); font-weight: 700; }
+    .pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .pill { background: var(--bg-2); border: 1px solid var(--line); border-radius: 999px;
+      padding: 2px 8px; font-size: 10px; color: var(--muted); white-space: nowrap; }
+    .pill b { color: var(--text); font-weight: 650; }
+    .pill.on b { color: var(--green); }
+    .pill.wait b { color: #7db4ff; }
+    .pill.start b, .pill.prep b { color: #e7c15a; }
+    .pill.stale b { color: #ff8b6b; }
+
+    .rank { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
+    .rank-row { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto;
+      gap: 0 8px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px;
+      padding: 5px 8px 6px; align-items: center; }
+    .rank-row .name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-bg { height: 4px; background: #1c212c; border-radius: 6px; overflow: hidden; position: relative; grid-column: 1 / -1; }
+    .bar-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #3a4150; }
+    .bar { height: 100%; position: absolute; top: 0; border-radius: 6px; }
+    .bar.pos { background: var(--green); }
+    .bar.neg { background: var(--red); }
+    .rank-row .pct { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 12px; }
+    .pos-c { color: var(--green); } .neg-c { color: var(--red); } .neu-c { color: var(--muted); }
+
+    .grid { display: flex; flex-direction: column; gap: 8px; }
+    .card {
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--line); border-radius: 12px;
+      padding: 10px 10px 8px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .card.waiting_start, .card.preparing { box-shadow: inset 3px 0 0 #e7c15a; }
+    .card.stale { box-shadow: inset 3px 0 0 #b45309; }
+    .card.safety_stop, .card.error { box-shadow: inset 3px 0 0 var(--red); }
+    .card.tone-up { box-shadow: inset 3px 0 0 var(--green); }
+    .card.tone-down { box-shadow: inset 3px 0 0 var(--red); }
+    .card.preparing.tone-up, .card.preparing.tone-down { box-shadow: inset 3px 0 0 #e7c15a; }
+
+    .card-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .card h3 { margin: 0; font-size: 16px; font-weight: 750; }
+    .acct { color: var(--muted); font-size: 11px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 4px; }
+    .badge { font-size: 10px; font-weight: 700; border-radius: 999px; padding: 2px 7px; white-space: nowrap; }
+    .badge.trading { background: var(--green-bg); color: var(--green); }
+    .badge.waiting_signal { background: rgba(125,180,255,.14); color: #7db4ff; }
+    .badge.waiting_start, .badge.preparing { background: rgba(231,193,90,.16); color: #e7c15a; }
+    .badge.stale, .badge.blocked, .badge.market_closed { background: rgba(245,158,11,.16); color: #fbbf24; }
+    .badge.safety_stop, .badge.error { background: var(--red-bg); color: var(--red); }
+    .badge.auto-on { background: var(--green-bg); color: var(--green); }
+    .badge.auto-off { background: var(--red-bg); color: var(--red); }
+
+    .tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .tile { border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px 6px; background: var(--bg-2); min-width: 0; }
+    .tile .k { font-size: 9px; color: var(--muted); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+    .tile .v { font-size: 12px; font-weight: 800; margin-top: 1px; font-variant-numeric: tabular-nums;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile .s { font-size: 10px; color: var(--muted); }
+    .tile .s.days { font-size: 9px; line-height: 1.25; }
+    .tile.good { background: var(--green-bg); border-color: transparent; }
+    .tile.bad { background: var(--red-bg); border-color: transparent; }
+    .tile.good .v { color: var(--green); }
+    .tile.bad .v { color: var(--red); }
+
+    .pair-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pair { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
+    .pair h4 { margin: 0; font-size: 12px; font-weight: 700; }
+    .pair .pair-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .pair .pair-amt { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .donut-wrap { flex: 0 0 84px; width: 84px; height: 84px; display: flex; align-items: center; justify-content: center; }
+    .donut-wrap svg { width: 84px; height: 84px; display: block; }
+
+    .chan-row { display: flex; flex-direction: column; gap: 6px; }
+    .chan { display: grid; grid-template-columns: 84px minmax(0,1fr); column-gap: 8px; align-items: center; }
+    .chan h4 { margin: 0; font-size: 13px; font-weight: 700; }
+    .chan .magic { font-size: 10px; color: var(--muted); }
+    .chan .donut-wrap { grid-row: 1 / span 3; }
+    .chan-stats { font-size: 11px; color: var(--muted); line-height: 1.3; }
+    .chan-stats b { color: var(--text); }
+    .legend { display: none; }
+
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; font-size: 11px; color: var(--muted); }
+    .meta b { font-weight: 700; color: var(--text); }
+    .meta .full { grid-column: 1 / -1; font-size: 10px; }
+    .note { margin: 0; font-size: 11px; color: #e7c15a; line-height: 1.3; }
+
+    footer { color: var(--muted); font-size: 10px; text-align: center; padding: 14px 8px 4px; }
+    .setup, .error-box {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 16px 14px; margin-top: 12px;
+    }
+    .setup h2, .error-box h2 { margin: 0 0 8px; font-size: 16px; }
+    .setup p, .error-box p { margin: 0 0 8px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Boty <span>· DEMO</span></h1>
+    <p class="sub" id="sub">Ładowanie…</p>
+    <div class="pills" id="pills"></div>
+  </header>
+  <div id="setup" class="setup hidden">
+    <h2>Brak adresu z dostępem</h2>
+    <p>Otwórz pełny link zapisany poza tą stroną (ten z kratką <b>#</b> na końcu). Sama witryna nie przechowuje sekretu.</p>
+    <p>Na iPhonie, gdy dane już widać: Udostępnij → Dodaj do ekranu początkowego. Ikona nazywa się <b>Boty</b>.</p>
+  </div>
+  <div id="err" class="error-box hidden"></div>
+  <div class="rank" id="rank"></div>
+  <div class="grid" id="grid"></div>
+  <footer>Tylko odczyt · odświeżanie co 30 s · czasy Europa/Warszawa · hasła nie są pokazywane</footer>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const MINUS = "−";
+    const ink = "#E6EBF2";
+    const mute = "#8A93A3";
+    const track = "#2C3340";
+    const STORAGE_KEY = "boty.ntfyTopic";
+    const TOPIC_RE = /^[A-Za-z0-9._-]{8,80}$/;
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function parseTopic() {
+      const raw = (location.hash || "").replace(/^#/, "");
+      let topic = "";
+      if (raw) {
+        const params = new URLSearchParams(raw.includes("=") ? raw : ("t=" + raw));
+        topic = (params.get("t") || params.get("topic") || "").trim();
+      }
+      if (TOPIC_RE.test(topic)) {
+        try { localStorage.setItem(STORAGE_KEY, topic); } catch (e) {}
+        return topic;
+      }
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY) || "";
+        if (TOPIC_RE.test(saved)) return saved;
+      } catch (e) {}
+      return "";
+    }
+
+    function fmtNum(v, d=2) {
+      if (v === null || v === undefined || Number.isNaN(v)) return "–";
+      const n = Number(v);
+      return Math.abs(n).toFixed(d).replace(".", ",");
+    }
+    function signed(v, d=2, suffix="") {
+      if (v === null || v === undefined || Number.isNaN(v)) return "–";
+      const n = Number(v);
+      if (n > 0) return "+" + fmtNum(n, d) + suffix;
+      if (n < 0) return MINUS + fmtNum(n, d) + suffix;
+      return fmtNum(0, d) + suffix;
+    }
+    function pnlClass(v) {
+      if (v === null || v === undefined) return "neu-c";
+      return Number(v) < 0 ? "neg-c" : "pos-c";
+    }
+    function tileClass(v) {
+      if (v === null || v === undefined) return "";
+      return Number(v) < 0 ? "bad" : "good";
+    }
+    function toneClass(v) {
+      if (v === null || v === undefined || Number.isNaN(v)) return "tone-neu";
+      return Number(v) < 0 ? "tone-down" : "tone-up";
+    }
+
+    function donutSVG(donut, center, sub, color) {
+      const parts = [
+        {n: donut.tp||0, c: "#16A34A"},
+        {n: donut.sl||0, c: "#DC2626"},
+        {n: donut.stop||0, c: "#7F1D1D"},
+        {n: donut.other||0, c: "#9CA3AF"},
+      ];
+      const total = parts.reduce((s,p)=>s+p.n,0);
+      const r = 34, cx = 50, cy = 50, circ = 2 * Math.PI * r;
+      let off = 0;
+      let rings;
+      if (!total) {
+        rings = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${track}" stroke-width="12"/>`;
+      } else {
+        rings = parts.filter(p=>p.n>0).map(p => {
+          const len = circ * p.n / total;
+          const el = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${p.c}"
+            stroke-width="12" stroke-dasharray="${len} ${circ-len}"
+            stroke-dashoffset="${-off}" transform="rotate(-90 ${cx} ${cy})"/>`;
+          off += len;
+          return el;
+        }).join("");
+      }
+      return `<svg viewBox="0 0 100 100" width="84" height="84" aria-hidden="true">
+        ${rings}
+        <text x="50" y="48" text-anchor="middle" font-size="11" font-weight="700"
+          font-family="DejaVu Sans, Segoe UI, sans-serif" fill="${color}">${esc(center)}</text>
+        <text x="50" y="58" text-anchor="middle" font-size="5"
+          font-family="DejaVu Sans, Segoe UI, sans-serif" fill="${mute}">${esc(sub)}</text>
+      </svg>`;
+    }
+
+    function pnlDonutSVG(pct) {
+      const r = 34, cx = 50, cy = 50, circ = 2 * Math.PI * r;
+      const scale = 10;
+      const has = !(pct === null || pct === undefined || Number.isNaN(Number(pct)));
+      const n = has ? Number(pct) : 0;
+      const color = !has ? "#8b95a8" : (n < 0 ? "#DC2626" : "#16A34A");
+      const center = has ? signed(pct, 2, "%") : "–";
+      const trackRing = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#5c6676" stroke-width="13"/>`;
+      let arc = "";
+      if (has && n !== 0) {
+        const frac = Math.min(1, Math.abs(n) / scale);
+        const len = circ * frac;
+        arc = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}"
+          stroke-width="13" stroke-dasharray="${len} ${circ-len}"
+          stroke-dashoffset="0" transform="rotate(-90 ${cx} ${cy})"/>`;
+      }
+      const fs = center.length > 7 ? "11" : "13";
+      return `<svg viewBox="0 0 100 100" width="84" height="84" aria-hidden="true">
+        ${trackRing}${arc}
+        <text x="50" y="54" text-anchor="middle" font-size="${fs}" font-weight="700"
+          font-family="DejaVu Sans, Segoe UI, sans-serif" fill="${color}">${esc(center)}</text>
+      </svg>`;
+    }
+
+    function pairDonuts(b, cur, preparing) {
+      const col = (title, pct, amt) => {
+        const empty = preparing || pct === null || pct === undefined;
+        return `<div class="pair">
+          <div class="donut-wrap">${pnlDonutSVG(empty ? null : pct)}</div>
+          <div class="pair-text">
+            <h4>${esc(title)}</h4>
+            <div class="pair-amt">${empty ? (preparing ? "w przygotowaniu" : "–") : esc(signed(amt) + " " + cur)}</div>
+          </div>
+        </div>`;
+      };
+      return `<div class="pair-row">
+        ${col("Dzisiaj", b.today_pct, b.today_delta)}
+        ${col("Od startu", b.delta_start_pct, b.delta_start)}
+      </div>`;
+    }
+
+    function channelCol(ch, cur, botLegend) {
+      const donut = ch.donut || {tp:ch.tp||0, sl:ch.sl||0, stop:0, other:ch.other||0};
+      const style = ch.legend || botLegend || "";
+      const winloss = style === "winloss";
+      const color = (ch.pnl == null) ? ink : (Number(ch.pnl) < 0 ? "#DC2626" : "#16A34A");
+      const openTxt = (ch.open||0) === 0 ? "brak" : `${ch.open}${ch.open_side ? " · " + ch.open_side : ""}`;
+      const fl = (ch.open||0) ? ` · płynnie <b class="${pnlClass(ch.floating)}">${esc(signed(ch.floating))} ${esc(cur)}</b>` : "";
+      const sub = ch.subtitle
+        ? ch.subtitle
+        : (ch.magic ? `magic ${ch.magic}` : (ch.key === "combined" ? "oba kanały" : (ch.key === "since_start" ? "" : "")));
+      const wr = ch.win_rate == null ? "–" : fmtNum(ch.win_rate, 1) + "%";
+      const mix = winloss
+        ? `Wygrane <b>${ch.tp||0}</b> · Przegrane <b>${ch.sl||0}</b>${(ch.other||0)? " · Remisy <b>"+(ch.other||0)+"</b>" : ""} · transakcje <b>${ch.closed||0}</b> · WR <b>${esc(wr)}</b>`
+        : `TP <b>${ch.tp||0}</b> · SL <b>${ch.sl||0}</b>${(ch.other||0)? " · Inne <b>"+(ch.other||0)+"</b>" : ""} · zamknięte <b>${ch.closed||0}</b> · otwarte <b>${esc(openTxt)}</b>${fl}`;
+      return `<div class="chan">
+        <div class="donut-wrap">${donutSVG(donut, signed(ch.pnl,2), "zrealizowany P/L", color)}</div>
+        <h4>${esc(ch.title||"")}</h4>
+        <div class="magic">${esc(sub)}</div>
+        <div class="chan-stats">
+          P/L: <b class="${pnlClass(ch.pnl)}">${esc(signed(ch.pnl))} ${esc(cur)}</b>
+          <span class="mix">${mix}</span>
+        </div>
+      </div>`;
+    }
+
+    function render(data) {
+      $("setup").classList.add("hidden");
+      $("err").classList.add("hidden");
+      const gold = data.gold;
+      const goldTxt = gold
+        ? `XAUUSD ${fmtNum(gold.bid)} / ${fmtNum(gold.ask)} · spread ${fmtNum(gold.spread, 2)}`
+        : "brak notowania złota";
+      const gen = data.generated_warsaw || "–";
+      const refresh = data.refresh_sec || 30;
+      $("sub").innerHTML = `Stan na <span class="stamp">${esc(gen)}</span> · odświeżanie co ${esc(String(refresh))} s · ${esc(goldTxt)}`;
+
+      const c = data.counts || {};
+      $("pills").innerHTML = `
+        <div class="pill"><b>${c.total||0}</b> botów</div>
+        <div class="pill on"><b>${c.trading||0}</b> handluje</div>
+        <div class="pill wait"><b>${c.waiting_signal||0}</b> czeka na sygnał</div>
+        <div class="pill start"><b>${c.waiting_start||0}</b> czeka na start</div>
+        <div class="pill prep"><b>${c.preparing||0}</b> w przygotowaniu</div>
+        <div class="pill stale"><b>${c.stale||0}</b> nieaktualny status</div>
+      `;
+
+      const ranks = data.ranking || [];
+      const maxAbs = Math.max(1, ...ranks.map(r => Math.abs(r.pct||0)));
+      $("rank").innerHTML = ranks.map((r) => {
+        const pct = r.pct;
+        const cls = pnlClass(pct);
+        const half = 50;
+        let barStyle = "";
+        if (pct != null && pct >= 0) {
+          barStyle = `left:${half}%;width:${(pct / maxAbs) * half}%;`;
+        } else if (pct != null) {
+          const w = (Math.abs(pct) / maxAbs) * half;
+          barStyle = `left:${half-w}%;width:${w}%;`;
+        }
+        return `<div class="rank-row">
+          <div class="name">${esc(r.name)}</div>
+          <div class="pct ${cls}">${esc(signed(pct,2,"%"))}</div>
+          <div class="bar-bg"><div class="bar-mid"></div>
+            ${pct==null?"":`<div class="bar ${Number(pct)<0?"neg":"pos"}" style="${barStyle}"></div>`}
+          </div>
+        </div>`;
+      }).join("");
+
+      $("grid").innerHTML = (data.bots||[]).map(b => {
+        const cur = b.currency || "";
+        const todayC = tileClass(b.today_delta);
+        const startC = tileClass(b.delta_start);
+        const preparing = b.status === "preparing";
+        const autoCls = b.autotrading === false ? "auto-off" : "auto-on";
+        const openTxt = (b.open_positions == null) ? "–"
+          : ((b.open_positions||0) === 0
+          ? "brak"
+          : `${b.open_positions}${b.open_side ? " · " + b.open_side : ""}`);
+        const pendTxt = (b.pending_orders == null)
+          ? ""
+          : ` · oczekujące: <b>${b.pending_orders}</b>`;
+        const wr = b.win_rate == null ? "–" : fmtNum(b.win_rate, 1) + "%";
+        const dd = b.max_dd_pct == null ? "–" : fmtNum(b.max_dd_pct, 2) + "%";
+        const closed = b.baskets_closed == null ? "–" : b.baskets_closed;
+        const eqLine = b.equity == null ? "" : `Kapitał <b>${esc(fmtNum(b.equity))} ${esc(cur)}</b> · płynnie <b class="${pnlClass(b.floating)}">${esc(signed(b.floating))} ${esc(cur)}</b>`;
+        const wrLabel = b.kind==="pocket_option" ? "Skuteczność transakcji" : "Skuteczność koszyków";
+        const openLabel = b.kind==="pocket_option" ? "Otwarte (wygasające)" : "Otwarte pozycje";
+        const closedLabel = b.kind==="pocket_option" ? "Transakcje" : "Zamknięte";
+        const keepGoldChannels = b.id === "signal-gold" && b.channels && b.channels.length;
+        const donutBlock = keepGoldChannels
+          ? `<div class="chan-row">${b.channels.map(ch => channelCol(ch, cur, b.legend)).join("")}</div>`
+          : pairDonuts(b, cur, preparing);
+        return `<article class="card ${esc(b.status||"")} ${toneClass(b.today_delta)}">
+          <div class="card-head">
+            <h3>${esc(b.name)}</h3>
+            <div class="acct">${esc(b.mode||"DEMO")} ${esc(b.account||"–")} · ${esc(cur)} · ${esc(b.symbol||"")}</div>
+            <div class="badges">
+              <span class="badge ${esc(b.status||"")}">${esc(b.status_label||"")}</span>
+              ${b.autotrading_label ? `<span class="badge ${autoCls}">${esc(b.autotrading_label)}</span>` : ""}
+            </div>
+          </div>
+          <div class="tiles">
+            <div class="tile">
+              <div class="k">Saldo</div>
+              <div class="v">${esc(fmtNum(b.balance))} ${esc(cur)}</div>
+              <div class="s">(${esc(signed(b.delta_start_pct,2,"%"))})</div>
+            </div>
+            <div class="tile ${todayC}">
+              <div class="k">Dzisiaj</div>
+              <div class="v">${esc(signed(b.today_delta))} ${esc(cur)}</div>
+              <div class="s">(${esc(signed(b.today_pct,2,"%"))})</div>
+            </div>
+            <div class="tile ${startC}">
+              <div class="k">Od startu</div>
+              <div class="v">${esc(signed(b.delta_start))} ${esc(cur)}</div>
+              <div class="s">(${esc(signed(b.delta_start_pct,2,"%"))})</div>
+              ${b.days_running_label ? `<div class="s days">${esc(b.days_running_label)}</div>` : ""}
+            </div>
+          </div>
+          ${donutBlock}
+          <div class="meta">
+            <div>Max drawdown: <b>${esc(dd)}</b></div>
+            <div>${esc(wrLabel)}: <b>${esc(wr)}</b></div>
+            <div>${esc(openLabel)}: <b>${esc(openTxt)}</b>${b.kind==="pocket_option" ? "" : pendTxt}</div>
+            <div>${esc(closedLabel)}: <b>${closed}</b></div>
+            <div class="full">${eqLine}</div>
+            <div class="full">Aktualizacja: ${esc(b.updated_warsaw||"–")}${b.updated_age_sec==null?"":" · "+b.updated_age_sec+" s temu"}</div>
+          </div>
+          ${b.note ? `<div class="note">${esc(b.note)}</div>` : ""}
+        </article>`;
+      }).join("");
+    }
+
+    function showError(msg) {
+      $("err").classList.remove("hidden");
+      $("err").innerHTML = `<h2>Nie udało się wczytać tablicy</h2><p>${esc(msg)}</p>`;
+    }
+
+    async function latestDashboard(topic, since) {
+      const url = "https://ntfy.sh/" + encodeURIComponent(topic) + "/json?poll=1&since=" + encodeURIComponent(since);
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const text = await r.text();
+      let best = null;
+      for (const line of text.split("\n")) {
+        if (!line.trim()) continue;
+        let m;
+        try { m = JSON.parse(line); } catch (e) { continue; }
+        if (m.event && m.event !== "message") continue;
+        const att = m.attachment || {};
+        const isData = m.title === "tablica-data" || att.name === "dashboard.json";
+        if (!isData || !att.url) continue;
+        if (!best || (m.time || 0) >= (best.time || 0)) best = m;
+      }
+      return best;
+    }
+
+    async function loadJson(topic) {
+      let msg = await latestDashboard(topic, "1h");
+      if (!msg) msg = await latestDashboard(topic, "12h");
+      if (!msg) throw new Error("Brak świeżych danych tablicy.");
+      const attUrl = msg.attachment.url;
+      if (typeof attUrl !== "string" || !attUrl.startsWith("https://ntfy.sh/")) {
+        throw new Error("Nieoczekiwane źródło danych.");
+      }
+      const r = await fetch(attUrl, { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }
+
+    async function tick() {
+      const topic = parseTopic();
+      if (!topic) {
+        $("sub").textContent = "Brak adresu z dostępem";
+        $("setup").classList.remove("hidden");
+        $("rank").innerHTML = "";
+        $("grid").innerHTML = "";
+        return;
+      }
+      try {
+        const data = await loadJson(topic);
+        if (!data || !Array.isArray(data.bots)) throw new Error("Nieprawidłowe dane tablicy.");
+        render(data);
+      } catch (e) {
+        if (!$("grid").innerHTML) $("sub").textContent = "Błąd odczytu tablicy";
+        showError(String(e && e.message ? e.message : e));
+      }
+    }
+
+    window.addEventListener("hashchange", tick);
+    tick();
+    setInterval(tick, 30000);
+  </script>
+</body>
+</html>
